@@ -13,6 +13,14 @@ import { Resend } from 'resend';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
+// Recipients default to the addresses already in production use.
+// Set AOAI_CONTACT_EMAIL (comma-separated) in Vercel to switch to the
+// confirmed contact@aoaisolutions.dev alias without a code change.
+const CONTACT_RECIPIENTS = (process.env.AOAI_CONTACT_EMAIL || 'claire.lindstrom@aoaisolutions.dev,michael.smith@aoaisolutions.dev')
+  .split(',')
+  .map((addr) => addr.trim())
+  .filter(Boolean);
+
 const SERVICE_LABELS = {
   'ai-website': 'AI Website',
   'lead-automation': 'Lead Automation',
@@ -30,10 +38,7 @@ export default async function handler(req, res) {
   try {
     await resend.emails.send({
       from: 'AO AI Solutions <noreply@aoaisolutions.dev>',
-      to: [
-        'claire.lindstrom@aoaisolutions.dev',
-        'michael.smith@aoaisolutions.dev',
-      ],
+      to: CONTACT_RECIPIENTS,
       replyTo: email,
       subject: `New Lead: ${fullName} — ${company}`,
       html: `

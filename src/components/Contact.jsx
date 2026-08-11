@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -14,6 +15,8 @@ const schema = z.object({
   phone:    z.string().optional(),
   service:  z.string().min(1, 'Please select a service'),
   message:  z.string().optional(),
+  // Honeypot — real visitors never see or fill this field.
+  website:  z.string().max(0, 'Invalid submission').optional().or(z.literal('')),
 })
 
 const valueProps = [
@@ -49,6 +52,7 @@ const inputBase = {
 export default function Contact() {
   const [headerRef, headerVisible] = useScrollReveal()
   const [contentRef, contentVisible] = useScrollReveal()
+  const [submitError, setSubmitError] = useState(null)
 
   const {
     register,
@@ -58,22 +62,34 @@ export default function Contact() {
   } = useForm({ resolver: zodResolver(schema) })
 
   const onSubmit = async (data) => {
-    // 1. Insert lead into Supabase leads table
+    setSubmitError(null)
+
+    // Honeypot — silently drop bot submissions without hitting Supabase.
+    if (data.website) return
+
+    // 1. Insert lead into Supabase leads table (authoritative — the
+    // submission is not "successful" unless this write succeeds).
     const { error } = await supabase.from('leads').insert([{
-      full_name:  data.fullName,
-      company:    data.company,
-      email:      data.email,
-      phone:      data.phone || null,
-      service:    data.service,
-      message:    data.message || null,
-      status:     'new',
-      created_at: new Date().toISOString(),
+      full_name:    data.fullName,
+      company:      data.company,
+      email:        data.email,
+      phone:        data.phone || null,
+      service:      data.service,
+      message:      data.message || null,
+      status:       'new',
+      inquiry_type: 'general',
+      source_form:  'contact',
+      source_page:  window.location.pathname,
+      created_at:   new Date().toISOString(),
     }])
     if (error) {
       console.error('[Contact] Supabase insert error:', error.message)
+      setSubmitError('Something went wrong sending your message. Please try again or email us directly.')
+      throw error
     }
 
-    // 2. Send email notification → michael.smith@aoaisolutions.dev
+    // 2. Send email notification → aoaisolutions.dev team. Failure here
+    // must never roll back or hide the lead already stored above.
     try {
       await fetch('/api/contact', {
         method: 'POST',
@@ -87,6 +103,12 @@ export default function Contact() {
     // 3. GA4 lead conversion event
     trackContactFormSubmit()
   }
+
+  // Wrap RHF's handler so a thrown Supabase error (used to keep
+  // isSubmitSuccessful accurate) doesn't surface as an unhandled
+  // promise rejection — it's already surfaced via submitError above.
+  const submitHandler = handleSubmit(onSubmit)
+  const onFormSubmit = (e) => { submitHandler(e).catch(() => {}) }
 
   return (
     <section
@@ -154,13 +176,23 @@ export default function Contact() {
               </div>
             ) : (
               <form
-                onSubmit={handleSubmit(onSubmit)}
+                onSubmit={onFormSubmit}
                 className="rounded-2xl p-7 flex flex-col gap-5 bg-white"
                 style={{
                   border: '1px solid rgba(122,156,255,0.18)',
                   boxShadow: '0 4px 24px rgba(122,156,255,0.2)',
                 }}
               >
+                {/* Honeypot — hidden from real visitors, tab/screen-reader skipped */}
+                <input
+                  {...register('website')}
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  style={{ position: 'absolute', left: '-9999px', width: '1px', height: '1px', opacity: 0 }}
+                />
+
                 {/* Row: Name + Company */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
@@ -309,6 +341,12 @@ export default function Contact() {
                     }}
                   />
                 </div>
+
+                {submitError && (
+                  <p className="font-dm text-xs text-red-500 -mt-1" role="alert">
+                    {submitError}
+                  </p>
+                )}
 
                 {/* Submit */}
                 <button
