@@ -118,6 +118,17 @@ handoff. Tonight's Contact-form fix (removing the false-success state)
 and the `system_health`/`reviews` RLS design are concrete examples of
 this standard being enforced, not sold.
 
+**Visual documentation standard (added 2026-08-14, Pepscore sprint).**
+Case studies should include visual evidence of meaningful project
+evolution whenever appropriate, including before/after screenshots,
+major interface milestones, responsive views, and legacy assets that
+demonstrate measurable transformation. Applies to Pepscore and every
+future AOAI-built project's case study — capture representative
+screenshots at major stages (not every commit), organize them under
+that project's own `docs/case-studies/<project>/` structure rather
+than scattering them through the source tree, and never capture
+secrets, credentials, or customer PII in a screenshot.
+
 ## 7. AOAI "eat our own cooking" principle
 
 AOAI Solutions, PepScore Lab, Störk, and future AOAI-owned products
