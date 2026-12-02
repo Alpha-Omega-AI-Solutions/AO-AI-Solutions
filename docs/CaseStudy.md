@@ -57,6 +57,14 @@ go dormant, and their live site's forms had been silently failing —
 we shipped an automated health monitor and rebuilt the entire lead
 pipeline before anyone thought to ask."*
 
+## 2026-12-01 — Cross-project database health audit
+
+- **Trigger:** a Supabase inactivity notice. The project was identified through the Supabase API, not assumed: `stork-dev` (`xfnjrnztyyytrnwepbfz`, AOAI Solutions org, Free plan) was `INACTIVE`. It was restored at no cost and verified intact afterwards (70 RLS-enabled tables, 188 policies, migration 0079, 17 auth users).
+- **The August monitor is still doing its job:** `misc`'s `system_health` row for `aoai-web` shows a last success on 2026-12-01 09:17 UTC and 114 checks since 2026-08-11. Read-back verified directly in the database.
+- **Root cause for Störk dev:** its only cron runs on production deployments, which are disabled by design, so nothing touched the dev database for about 10 weeks. Decision: no keep-alive traffic on development projects; restore on demand.
+- **Pepscore (Neon):** healthy on a read-only check. No inactivity pause applies, but there is no failure alerting yet.
+- **New standard:** `docs/InfrastructureMaintenanceStandard.md`, the database lifecycle requirements for every AOAI product.
+
 ## Planned / future (not started)
 
 - AI Site Manager, AOAI Managed Intelligence subscription, client
