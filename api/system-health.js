@@ -10,6 +10,7 @@
 //     CRON_SECRET = (any strong random string)
 // ============================================================
 import { runDatabaseHealthCheck } from '../lib/health/database-health.js'
+import { notifyHealthFailure } from '../lib/health/notify.js'
 
 export const config = { runtime: 'nodejs' }
 
@@ -28,16 +29,33 @@ export default async function handler(req, res) {
     return res.status(401).json({ healthy: false, error: 'Unauthorized' })
   }
 
+  // Controlled alert test: an authenticated request with ?alert_test=1
+  // sends a clearly labeled [TEST] alert without touching the database.
+  const url = new URL(req.url || '/', 'http://localhost')
+  if (url.searchParams.get('alert_test') === '1') {
+    const notification = await notifyHealthFailure(
+      { service: 'aoai-web', checkedAt: new Date().toISOString() },
+      { test: true }
+    )
+    return res.status(notification.sent ? 200 : 502).json({ alertTest: true, ...notification })
+  }
+
+  let health
   try {
-    const health = await runDatabaseHealthCheck()
-    return res.status(health.healthy ? 200 : 503).json(health)
+    health = await runDatabaseHealthCheck()
   } catch (error) {
     console.error('[Health] AOAI database health check failed:', error)
-    return res.status(503).json({
+    health = {
       healthy: false,
       service: 'aoai-web',
       checkedAt: new Date().toISOString(),
       error: 'Database health check failed',
-    })
+    }
   }
+
+  if (!health.healthy) {
+    const notification = await notifyHealthFailure(health)
+    return res.status(503).json({ ...health, alertSent: notification.sent })
+  }
+  return res.status(200).json(health)
 }
